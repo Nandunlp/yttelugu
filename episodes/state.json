@@ -1,1 +1,6 @@
-{"done": [], "_note": "Managed by scripts/next_episode.py. An episode is added here only after its script AND SEO were generated."}
+{
+  "done": [
+    2
+  ],
+  "_note": "Managed by scripts/next_episode.py. An episode is added here only after its script AND SEO were generated."
+}
