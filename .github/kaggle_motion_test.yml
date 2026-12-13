@@ -1,0 +1,169 @@
+name: TELUGU DEVOTEE Kaggle Motion Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  motion-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Check out repository and existing episode script
+        uses: actions/checkout@v4
+
+      - name: Recover episode package from latest workflow artifact if needed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f output/episode_package.md ]; then
+            echo "Episode package found in repository checkout."
+            exit 0
+          fi
+          echo "Episode package is not committed on the branch; looking for the latest Episode Package artifact."
+          mkdir -p output
+          run_id="$(gh run list --workflow daily.yml --limit 20 --json databaseId --jq '.[0].databaseId // empty')"
+          if [ -z "$run_id" ]; then
+            echo "::error::No Episode Package workflow run found. Run TELUGU DEVOTEE Episode Package first."
+            exit 1
+          fi
+          echo "Trying to download episode artifact from workflow run $run_id."
+          if ! gh run download "$run_id" --name "telugu-devotee-episode-2" --dir output; then
+            echo "::error::Could not download telugu-devotee-episode-2 from the latest Episode Package run. Check that run's Artifacts section; it may not have produced the Markdown file or may use a different episode number."
+            exit 1
+          fi
+          if [ ! -f output/episode_package.md ]; then
+            echo "::error::Artifact downloaded, but output/episode_package.md was not found at the expected path."
+            find output -maxdepth 3 -type f -print
+            exit 1
+          fi
+          echo "Episode package recovered from the workflow artifact."
+
+      - name: Select scene prompt automatically from episode package
+        id: scene
+        run: |
+          if [ ! -f output/episode_package.md ]; then
+            echo "::error::Episode package missing after repository/artifact recovery."
+            exit 1
+          fi
+          python scripts/export_production_assets.py
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          data = json.loads(Path('output/production_manifest.json').read_text(encoding='utf-8'))
+          scenes = sorted(data['scenes'], key=lambda s: int(s['scene_number']))
+          if not scenes:
+              raise SystemExit('No scenes found in output/episode_package.md')
+          scene = scenes[0]
+          requested = int(scene['scene_number'])
+          image_prompt = (scene.get('image_prompt') or '').strip()
+          motion_prompt = (scene.get('motion_prompt') or '').strip()
+          if not image_prompt and not motion_prompt:
+              raise SystemExit(f'Scene {requested} has no IMAGE PROMPT or MOTION PROMPT.')
+          prompt = 'Create a cinematic realistic Indian epic video. Maintain the same character appearance as described in the scene.\n\nIMAGE PROMPT:\n' + image_prompt + '\n\nMOTION PROMPT:\n' + motion_prompt
+          Path('output/kaggle_scene_prompt.txt').write_text(prompt, encoding='utf-8')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:
+              f.write(f"scene_number={requested}\n")
+          print(f"Automatically selected first available scene {requested}; prompt length={len(prompt)} characters.")
+          PY
+
+      - name: Configure Kaggle API credentials
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+        run: |
+          if [ -z "$KAGGLE_USERNAME" ] || [ -z "$KAGGLE_KEY" ]; then
+            echo 'Missing KAGGLE_USERNAME or KAGGLE_KEY repository secret.'
+            exit 1
+          fi
+          if [ "$KAGGLE_USERNAME" != "rangisetti6777" ]; then
+            echo "::error::KAGGLE_USERNAME secret must match the owner in your Kaggle notebook URL: rangisetti6777. Update the username secret only; never paste the API key into chat."
+            exit 1
+          fi
+          mkdir -p "$HOME/.kaggle"
+          python - <<'PY'
+          import json, os
+          p = os.path.expanduser('~/.kaggle/kaggle.json')
+          with open(p, 'w', encoding='utf-8') as f:
+              json.dump({'username': os.environ['KAGGLE_USERNAME'], 'key': os.environ['KAGGLE_KEY']}, f)
+          os.chmod(p, 0o600)
+          PY
+          python -m pip install --upgrade kaggle
+
+      - name: Create one-scene Kaggle notebook
+        env:
+          SCENE_NUMBER: ${{ steps.scene.outputs.scene_number }}
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+        run: |
+          mkdir -p kaggle_motion_job
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          prompt = Path('output/kaggle_scene_prompt.txt').read_text(encoding='utf-8')
+          scene = ''.join(c for c in os.environ.get('SCENE_NUMBER', '1') if c.isalnum() or c in '_-') or '1'
+          user = os.environ['KAGGLE_USERNAME']
+          slug = 'telugu-devotee-one-scene-motion-test'
+          cells = [
+            {'cell_type':'markdown','metadata':{},'source':['# TELUGU DEVOTEE — one-scene motion test\n','Prompt selected automatically from the repository episode script. Review output only; no publishing.\n']},
+            {'cell_type':'code','execution_count':None,'metadata':{},'outputs':[],'source':[
+              'import os, subprocess, sys, torch\n',
+              'print("GPU available:", torch.cuda.is_available())\n',
+              'if not torch.cuda.is_available(): raise RuntimeError("Kaggle GPU is unavailable; no video generated.")\n',
+              'subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "git+https://github.com/huggingface/diffusers.git", "transformers", "accelerate", "ftfy", "imageio", "imageio-ffmpeg"])\n',
+              'from diffusers import WanPipeline\n',
+              'from diffusers.utils import export_to_video\n',
+              'prompt = ' + repr(prompt) + '\n',
+              'print("Loading Wan2.1 T2V 1.3B; first run may take a long time to download the model.")\n',
+              'pipe = WanPipeline.from_pretrained("Wan-AI/Wan2.1-T2V-1.3B-Diffusers", torch_dtype=torch.float16)\n',
+              'pipe.enable_model_cpu_offload()\n',
+              'result = pipe(prompt=prompt, height=480, width=832, num_frames=17, num_inference_steps=20)\n',
+              'frames = result.frames[0]\n',
+              'out = "/kaggle/working/telugu_devotee_scene_' + scene + '_motion_test.mp4"\n',
+              'export_to_video(frames, out, fps=16)\n',
+              'print("VIDEO_OUTPUT:", out, "bytes:", os.path.getsize(out))\n'
+            ]}
+          ]
+          notebook = {'cells':cells,'metadata':{'kernelspec':{'display_name':'Python 3','language':'python','name':'python3'},'language_info':{'name':'python','version':'3.11.0'}},'nbformat':4,'nbformat_minor':5}
+          with open('kaggle_motion_job/main.ipynb','w',encoding='utf-8') as f: json.dump(notebook,f)
+          metadata = {'id': f'{user}/{slug}', 'title':'TELUGU DEVOTEE One Scene Motion Test', 'code_file':'main.ipynb', 'language':'python', 'kernel_type':'notebook', 'is_private':True, 'enable_gpu':True, 'enable_internet':True, 'dataset_sources':[], 'competition_sources':[], 'kernel_sources':[]}
+          with open('kaggle_motion_job/kernel-metadata.json','w',encoding='utf-8') as f: json.dump(metadata,f,indent=2)
+          print('Prepared private one-scene notebook. Prompt is not printed.')
+
+      - name: Submit notebook to Kaggle GPU
+        run: kaggle kernels push -p kaggle_motion_job
+
+      - name: Wait for Kaggle job
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+        run: |
+          id="$KAGGLE_USERNAME/telugu-devotee-one-scene-motion-test"
+          for attempt in $(seq 1 70); do
+            status="$(kaggle kernels status "$id" 2>&1 || true)"
+            echo "Kaggle status check $attempt: $(printf '%s' "$status" | tail -n 1)"
+            case "$status" in
+              *COMPLETE*) exit 0 ;;
+              *ERROR*|*CANCELLED*) echo "$status"; exit 1 ;;
+            esac
+            sleep 60
+          done
+          echo 'Timed out waiting for Kaggle. Check the private notebook in your Kaggle account.'
+          exit 1
+
+      - name: Download motion test output
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+        run: |
+          mkdir -p output/kaggle_motion_test
+          kaggle kernels output "$KAGGLE_USERNAME/telugu-devotee-one-scene-motion-test" -p output/kaggle_motion_test
+          find output/kaggle_motion_test -maxdepth 2 -type f -printf '%p %s bytes\n'
+
+      - name: Upload review-only MP4 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: telugu-devotee-one-scene-motion-test
+          path: output/kaggle_motion_test/**
+          if-no-files-found: error
+          retention-days: 7
