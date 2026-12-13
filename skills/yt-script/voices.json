@@ -1,0 +1,26 @@
+{
+  "_note": "Voice per speaker for Indic Parler-TTS (Telugu). Edit freely. Keys are the SPEAKER names used in '### SCENE n | SPEAKER | place'. 'default' is used for any speaker not listed. Telugu named voices in the model are Prakash (male), Lalitha (female) and Kiran.",
+  "quality": "The recording is very clear, studio quality, with no background noise.",
+  "default": "Prakash speaks in Telugu in a clear, calm and devotional voice at a moderate pace.",
+  "voices": {
+    "RAMA": "Prakash speaks in Telugu in a young, calm, gentle and respectful voice at a moderate pace.",
+    "LAKSHMANA": "Prakash speaks in Telugu in a young, energetic and slightly intense voice at a fairly quick pace.",
+    "VISHWAMITRA": "Prakash speaks in Telugu in a deep, stern, authoritative voice at a slow pace.",
+    "DASHARATHA": "Prakash speaks in Telugu in an older, emotional, trembling voice at a slow pace.",
+    "VASHISHTA": "Prakash speaks in Telugu in a deep, wise, serene voice at a slow pace.",
+    "JANAKA": "Prakash speaks in Telugu in a dignified, warm, royal voice at a moderate pace.",
+    "GAUTAMA": "Prakash speaks in Telugu in a deep, solemn voice at a slow pace.",
+    "PARASHURAMA": "Prakash speaks in Telugu in a loud, fierce, angry voice at a fast pace.",
+    "MARICHA": "Prakash speaks in Telugu in a harsh, menacing voice at a moderate pace.",
+    "SUBAHU": "Prakash speaks in Telugu in a harsh, menacing voice at a moderate pace.",
+    "BHARATA": "Prakash speaks in Telugu in a sorrowful, earnest, respectful voice at a slow pace.",
+    "SITA": "Lalitha speaks in Telugu in a soft, graceful, warm and gentle voice at a moderate pace.",
+    "AHALYA": "Lalitha speaks in Telugu in a soft, humble, tearful and reverent voice at a slow pace.",
+    "TATAKA": "Lalitha speaks in Telugu in a harsh, loud, menacing voice at a fast pace.",
+    "KAIKEYI": "Lalitha speaks in Telugu in a firm, cold, determined voice at a moderate pace.",
+    "KAUSALYA": "Lalitha speaks in Telugu in a warm, motherly, emotional voice at a slow pace.",
+    "MANTHARA": "Lalitha speaks in Telugu in a sly, whispering, persuasive voice at a moderate pace.",
+    "SHURPANAKHA": "Lalitha speaks in Telugu in a seductive, then furious voice at a moderate pace.",
+    "CITIZENS": "Prakash speaks in Telugu in a loud, excited, crowd-like voice at a moderate pace."
+  }
+}

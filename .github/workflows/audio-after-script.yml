@@ -2,7 +2,7 @@ name: TELUGU DEVOTEE Telugu Audio
 
 on:
   workflow_run:
-    workflows: ["TELUGU DEVOTEE Episode Package"]
+    workflows: ["TELUGU DEVOTEE Episode Package", "TELUGU DEVOTEE Scheduled Daily Script"]
     types: [completed]
     branches: [main]
   workflow_dispatch:

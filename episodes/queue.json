@@ -1,0 +1,35 @@
+{
+  "_note": "Episodes the daily workflow will make, in order. Edit titles/outlines freely and add more at the end. Review each outline against Valmiki Ramayanam before it runs. Keep scene_offset 0 unless you split an episode into parts.",
+  "episodes": [
+    {
+      "number": 2,
+      "title": "విశ్వామిత్ర మహర్షి రాక నుంచి సీతారామ కళ్యాణం వరకు",
+      "scene_offset": 0,
+      "outline": "Vishwamitra arrives in Ayodhya and asks Dasharatha for Rama's help. Rama and Lakshmana depart with the sage, learn Bala and Atibala, encounter Tataka, protect the yajna against Maricha and Subahu, visit Ahalya, travel to Mithila, encounter Sita, attend the Shiva bow swayamvar, marry, encounter Parashurama, and return to Ayodhya."
+    },
+    {
+      "number": 3,
+      "title": "రామ పట్టాభిషేక నిర్ణయం నుంచి వనవాస యాత్ర వరకు",
+      "scene_offset": 0,
+      "outline": "Dasharatha decides to crown Rama as yuvaraja and the city rejoices. Manthara poisons Kaikeyi's mind. Kaikeyi demands the two boons: Bharata's coronation and Rama's fourteen-year exile. Dasharatha collapses in grief. Rama calmly accepts the exile, takes leave of Kausalya, Sita and Lakshmana insist on following him, Rama gives away his wealth, and the three leave Ayodhya in Sumantra's chariot while the citizens follow weeping."
+    },
+    {
+      "number": 4,
+      "title": "గంగా తీరం నుంచి దశరథ మహారాజు స్వర్గస్థుడు అయ్యే వరకు",
+      "scene_offset": 0,
+      "outline": "Rama, Sita and Lakshmana reach the Ganga where Guha welcomes them. Rama sends Sumantra back and crosses the river. They meet Sage Bharadwaja and settle at Chitrakuta. Sumantra returns to Ayodhya and Dasharatha, remembering the curse of the blind sage couple, dies grieving for Rama. Bharata is called back from Kekaya, learns the truth, rebukes Kaikeyi, performs his father's funeral rites and refuses the kingdom."
+    },
+    {
+      "number": 5,
+      "title": "భరతుడు చిత్రకూటంలో శ్రీరాముని కలిసిన ఘట్టం",
+      "scene_offset": 0,
+      "outline": "Bharata goes to the forest with the army, citizens, mothers and the sages. Guha first suspects him and then welcomes him. Bharata meets Rama at Chitrakuta, tells him of Dasharatha's death, and begs him to return and rule. Rama refuses to break his father's word. Sages and Janaka's counsel are heard. Bharata takes Rama's sandals, returns, and rules from Nandigrama as Rama's servant."
+    },
+    {
+      "number": 6,
+      "title": "దండకారణ్యం నుంచి శూర్పణఖ ఘట్టం వరకు",
+      "scene_offset": 0,
+      "outline": "Rama, Sita and Lakshmana enter Dandakaranya. Rama kills the demon Viradha. They meet Sage Sharabhanga, Sutikshna and Sage Agastya, who gives Rama a divine bow and quiver. They settle at Panchavati and meet Jatayu. Shurpanakha approaches Rama, is rejected and attacks Sita, and Lakshmana cuts off her nose and ears. She calls Khara and Dushana, and Rama destroys the demon army alone."
+    }
+  ]
+}

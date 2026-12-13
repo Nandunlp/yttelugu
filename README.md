@@ -1,8 +1,18 @@
 # TELUGU DEVOTEE — Ramayanam Video Automation
 
-This repository generates a 60-scene episode script package and SEO metadata. The daily GitHub Actions workflow currently produces a Markdown artifact; it does **not** yet generate a complete video or publish to YouTube.
+This repository automates a Telugu Ramayanam YouTube channel: daily script + SEO, a different Telugu voice per character, video assembly with Telugu captions, and an approval-gated YouTube upload (Private by default).
 
-## Existing workflow
+**Start here: [`docs/SETUP.md`](docs/SETUP.md).** YouTube one-time setup: [`docs/YOUTUBE_UPLOAD_SETUP.md`](docs/YOUTUBE_UPLOAD_SETUP.md).
+
+What is automatic and what is not: script, SEO, voices, video build and upload are automatic. The 60 scene pictures/clips per episode are still made by you (prompts are provided), because there is no reliable free image/video generator to call from GitHub.
+
+## Workflows
+
+- Daily scheduler (off until `DAILY_ENABLED=true`): [`scheduled-daily.yml`](.github/workflows/scheduled-daily.yml), episodes from [`episodes/queue.json`](episodes/queue.json)
+- Build video + upload: [`build-and-upload.yml`](.github/workflows/build-and-upload.yml)
+- Voices per character: [`skills/yt-script/voices.json`](skills/yt-script/voices.json)
+
+## Original workflow
 
 - Workflow: [`.github/workflows/daily.yml`](.github/workflows/daily.yml)
 - Script skill: [`skills/yt-script/SKILL.md`](skills/yt-script/SKILL.md)

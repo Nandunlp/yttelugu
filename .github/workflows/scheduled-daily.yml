@@ -1,0 +1,95 @@
+name: TELUGU DEVOTEE Scheduled Daily Script
+
+# Every day: take the next episode from episodes/queue.json, generate its 60-scene
+# script + SEO + YouTube metadata, archive it under episodes/epNN/, and commit.
+# The Telugu audio workflow then starts automatically (see audio-after-script.yml).
+#
+# OFF BY DEFAULT so it cannot burn your free Gemini quota by surprise.
+# Turn it on: repo Settings > Secrets and variables > Actions > Variables > New variable
+#   DAILY_ENABLED = true
+# You can always run it by hand with "Run workflow".
+on:
+  schedule:
+    - cron: "30 2 * * *"   # 02:30 UTC = 08:00 India time
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: telugu-devotee-daily
+  cancel-in-progress: false
+
+jobs:
+  generate-next-episode:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.DAILY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Pick next episode from the queue
+        id: pick
+        run: python3 scripts/next_episode.py
+
+      - name: Stop if the queue is empty
+        if: steps.pick.outputs.has_episode != 'true'
+        run: echo "::notice::Queue is empty. Add more episodes to episodes/queue.json."
+
+      - name: Generate episode script and SEO
+        if: steps.pick.outputs.has_episode == 'true'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.8-flash' }}
+          EPISODE_NUMBER: ${{ steps.pick.outputs.number }}
+          EPISODE_TITLE: ${{ steps.pick.outputs.title }}
+          STORY_OUTLINE: ${{ steps.pick.outputs.outline }}
+          SCENE_OFFSET: ${{ steps.pick.outputs.scene_offset }}
+          TOTAL_SCENES: "60"
+          BATCH_SIZE: "10"
+        run: python3 scripts/generate_episode.py
+
+      - name: Prepare YouTube metadata and scene manifest
+        if: steps.pick.outputs.has_episode == 'true'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.8-flash' }}
+        run: |
+          python3 scripts/prepare_youtube_metadata.py
+          python3 scripts/export_production_assets.py
+
+      - name: Archive episode and mark it done
+        if: steps.pick.outputs.has_episode == 'true'
+        env:
+          EPISODE_NUMBER: ${{ steps.pick.outputs.number }}
+        run: python3 scripts/next_episode.py --mark-done "$EPISODE_NUMBER"
+
+      - name: Save episode package artifact
+        if: always() && steps.pick.outputs.has_episode == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: telugu-devotee-episode-${{ steps.pick.outputs.number }}
+          path: |
+            output/episode_package.md
+            output/youtube_metadata.json
+            output/production_manifest.csv
+          if-no-files-found: warn
+          retention-days: 30
+
+      # Commit finished work, or the partial checkpoint after a quota failure so the next run resumes.
+      - name: Commit results
+        if: always() && steps.pick.outputs.has_episode == 'true'
+        env:
+          EPISODE_NUMBER: ${{ steps.pick.outputs.number }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add output/episode_package.md output/youtube_metadata.json output/production_manifest.csv output/production_manifest.json episodes/ 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "Nothing to commit."
+          else
+            git commit -m "TELUGU DEVOTEE episode ${EPISODE_NUMBER}: daily generation"
+            git pull --rebase origin "${GITHUB_REF_NAME}" || true
+            git push
+          fi

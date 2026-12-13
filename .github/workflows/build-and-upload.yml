@@ -1,0 +1,160 @@
+name: TELUGU DEVOTEE Build Video and Upload to YouTube
+
+# 1) BUILD: scene pictures/clips + Telugu audio -> episode MP4 + Telugu captions.
+# 2) UPLOAD: waits for YOUR approval (GitHub Environment "youtube-publish"), then uploads
+#    to YouTube as PRIVATE (default). Going public requires typing PUBLISH below.
+#
+# One-time setup: docs/YOUTUBE_UPLOAD_SETUP.md
+on:
+  workflow_dispatch:
+    inputs:
+      episode:
+        description: "Episode number to build (blank = whatever is in output/episode_package.md)"
+        required: false
+        default: ""
+      assets_zip_url:
+        description: "Direct download URL of a ZIP with scene visuals named S01.mp4/S01.png ... (blank = use assets/ in the repo)"
+        required: false
+        default: ""
+      audio_run_id:
+        description: "Run ID of the Telugu Audio workflow (blank = latest successful run)"
+        required: false
+        default: ""
+      upload_to_youtube:
+        description: "Upload after building? (the upload still waits for your approval)"
+        type: boolean
+        required: true
+        default: false
+      privacy:
+        description: "YouTube privacy"
+        type: choice
+        options: [private, unlisted, public]
+        default: private
+      confirm_public:
+        description: "Type PUBLISH here only if privacy is public"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Use archived episode (if a number was given)
+        if: ${{ inputs.episode != '' }}
+        env:
+          EP: ${{ inputs.episode }}
+        run: |
+          NN=$(printf "%02d" "$EP")
+          test -f "episodes/ep${NN}/episode_package.md" || { echo "::error::episodes/ep${NN}/ not found"; exit 1; }
+          mkdir -p output
+          cp "episodes/ep${NN}/episode_package.md" output/episode_package.md
+          cp "episodes/ep${NN}/youtube_metadata.json" output/youtube_metadata.json 2>/dev/null || true
+
+      - name: Get Telugu audio from the audio workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.audio_run_id }}
+        run: |
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID=$(gh run list --workflow audio-after-script.yml --status success --limit 1 --json databaseId -q '.[0].databaseId')
+          fi
+          if [ -z "$RUN_ID" ] || [ "$RUN_ID" = "null" ]; then
+            echo "::error::No successful Telugu Audio run found. Run the 'TELUGU DEVOTEE Telugu Audio' workflow first."; exit 1
+          fi
+          echo "Using audio from run $RUN_ID"
+          mkdir -p output/audio
+          gh run download "$RUN_ID" -n telugu-devotee-telugu-audio -D output/audio
+          ls output/audio | head -5
+
+      - name: Get scene pictures/clips
+        env:
+          ZIP_URL: ${{ inputs.assets_zip_url }}
+        run: |
+          mkdir -p assets/scenes
+          if [ -n "$ZIP_URL" ]; then
+            curl -fsSL "$ZIP_URL" -o scenes.zip
+            unzip -q -o scenes.zip -d assets/scenes
+          fi
+          echo "Visuals found: $(find assets -type f \( -name '*.mp4' -o -name '*.png' -o -name '*.jpg' -o -name '*.jpeg' -o -name '*.webp' \) | wc -l)"
+
+      - name: Install ffmpeg if missing
+        run: command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+
+      - name: Build episode video and captions
+        run: |
+          MUSIC=""
+          [ -f assets/music.mp3 ] && MUSIC="--music assets/music.mp3"
+          python3 scripts/build_episode_video.py $MUSIC
+
+      - name: Save built episode
+        uses: actions/upload-artifact@v4
+        with:
+          name: telugu-devotee-final-episode
+          path: |
+            output/episode_final.mp4
+            output/episode.srt
+            output/build_report.json
+            output/episode_package.md
+            output/youtube_metadata.json
+          if-no-files-found: error
+          retention-days: 14
+
+  upload:
+    needs: build
+    if: ${{ inputs.upload_to_youtube }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    # APPROVAL GATE: create this environment with "Required reviewers" (docs/YOUTUBE_UPLOAD_SETUP.md).
+    # The job pauses here until you click Approve, after you have watched the built video artifact.
+    environment: youtube-publish
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download built episode
+        uses: actions/download-artifact@v4
+        with:
+          name: telugu-devotee-final-episode
+          path: output
+
+      - name: Check public-publish confirmation
+        env:
+          PRIVACY: ${{ inputs.privacy }}
+          CONFIRM: ${{ inputs.confirm_public }}
+        run: |
+          if [ "$PRIVACY" = "public" ] && [ "$CONFIRM" != "PUBLISH" ]; then
+            echo "::error::privacy is 'public' but confirm_public is not 'PUBLISH'. Re-run with private, or type PUBLISH."; exit 1
+          fi
+
+      - name: Prepare metadata (only if not already present)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.8-flash' }}
+        run: test -f output/youtube_metadata.json || python3 scripts/prepare_youtube_metadata.py
+
+      - name: Upload to YouTube
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          PRIVACY: ${{ inputs.privacy }}
+        run: |
+          EXTRA=""
+          [ "$PRIVACY" = "public" ] && EXTRA="--confirm-public"
+          python3 scripts/upload_to_youtube.py --privacy "$PRIVACY" $EXTRA
+
+      - name: Save upload result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: telugu-devotee-upload-result
+          path: output/upload_result.json
+          if-no-files-found: ignore
