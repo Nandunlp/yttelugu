@@ -41,7 +41,8 @@ jobs:
           # Install torch and its matching CPU-only torchaudio wheel from the same index.
           python -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
           python -m pip install parler-tts transformers soundfile numpy huggingface_hub
-          python -m pip install --force-reinstall "protobuf>=4.25.3,<6" "sentencepiece==0.2.2"
+          python -m pip install --no-deps --force-reinstall "protobuf==4.25.3" "sentencepiece==0.2.2"
+
       - name: Verify CPU PyTorch, Torchaudio, and Parler-TTS imports
         run: |
           python - <<'PY'
